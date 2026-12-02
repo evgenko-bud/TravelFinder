@@ -4,6 +4,7 @@ import { INITIAL_SAMPLE_DEALS } from '@/lib/sampleData';
 import { expediaProvider } from './expediaAdapter';
 import { bookingProvider } from './bookingAdapter';
 import { secretFlyingProvider, theFlightDealProvider } from './rssDeals';
+import { fetchAmadeusDeals } from './amadeusProvider';
 import type { DealProvider } from './types';
 import type { ProviderStatus, ScrapeRunLog, TravelDeal } from '@/types/travel';
 
@@ -44,15 +45,23 @@ export async function runDealScan(): Promise<{
 }> {
   const startedAt = new Date().toISOString();
   const store = await readStore();
+  const homeAirport = store.preferences?.homeAirportCode ?? 'ALL';
 
-  const results = await Promise.allSettled(ALL_PROVIDERS.map((p) => p.fetchDeals()));
+  const amadeusProvider: DealProvider = {
+    id: 'amadeus',
+    label: 'Amadeus Live API',
+    fetchDeals: () => fetchAmadeusDeals(homeAirport),
+  };
+
+  const providers = [...ALL_PROVIDERS, amadeusProvider];
+  const results = await Promise.allSettled(providers.map((p) => p.fetchDeals()));
 
   const providerStatuses: ProviderStatus[] = [];
   const fetchedDeals: TravelDeal[] = [];
 
   for (let i = 0; i < results.length; i++) {
     const res = results[i];
-    const provider = ALL_PROVIDERS[i];
+    const provider = providers[i];
     if (res.status === 'fulfilled') {
       providerStatuses.push(res.value.status);
       fetchedDeals.push(...res.value.deals);

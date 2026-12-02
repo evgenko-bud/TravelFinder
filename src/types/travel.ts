@@ -5,6 +5,8 @@ export type SourceId =
   | 'booking'
   | 'theflightdeal'
   | 'secretflying'
+  | 'amadeus'
+  | 'serpapi'
   | 'sample';
 
 export interface PricePoint {
