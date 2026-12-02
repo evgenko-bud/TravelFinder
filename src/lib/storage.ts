@@ -16,6 +16,7 @@ function getDefaultStore(): StoreData {
     scheduler: {
       enabled: false,
       intervalMinutes: 30,
+      apiIntervalHours: 6,
     },
     preferences: {
       homeAirportCode: 'ALL',
@@ -40,7 +41,14 @@ export async function readStore(): Promise<StoreData> {
       alerts: parsed.alerts ?? [],
       trackedTrips: parsed.trackedTrips ?? [],
       scrapeLogs: parsed.scrapeLogs ?? [],
-      scheduler: parsed.scheduler ?? { enabled: false, intervalMinutes: 30 },
+      scheduler: {
+        enabled: parsed.scheduler?.enabled ?? false,
+        intervalMinutes: parsed.scheduler?.intervalMinutes ?? 30,
+        apiIntervalHours: parsed.scheduler?.apiIntervalHours ?? 6,
+        lastRunAt: parsed.scheduler?.lastRunAt,
+        lastApiRunAt: parsed.scheduler?.lastApiRunAt,
+        nextRunAt: parsed.scheduler?.nextRunAt,
+      },
       preferences: parsed.preferences ?? {
         homeAirportCode: 'ALL',
         onlyLocalDeals: false,

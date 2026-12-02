@@ -44,6 +44,7 @@ export default function HomePage() {
   const [scheduler, setScheduler] = useState<SchedulerConfig>({
     enabled: false,
     intervalMinutes: 30,
+    apiIntervalHours: 6,
   });
 
   // Filters
@@ -154,7 +155,13 @@ export default function HomePage() {
       setWatchlist(watchJson.watchlist ?? []);
       setAlerts(alertsJson.alerts ?? []);
       setTrackedTrips(tripsJson.trackedTrips ?? []);
-      setScheduler(schedJson.scheduler ?? { enabled: false, intervalMinutes: 30 });
+      setScheduler(
+        schedJson.scheduler ?? {
+          enabled: false,
+          intervalMinutes: 30,
+          apiIntervalHours: 6,
+        }
+      );
       setScrapeLogs(schedJson.scrapeLogs ?? []);
     } finally {
       setLoading(false);
@@ -166,18 +173,25 @@ export default function HomePage() {
     void loadAll();
   }, [loadAll, prefsHydrated]);
 
-  async function handleScanNow() {
+  async function handleScanNow(mode: 'auto' | 'force' | 'skip' = 'auto') {
     setScanning(true);
     setScanBanner(null);
     try {
-      const res = await fetch('/api/scrape', { method: 'POST' });
+      const res = await fetch('/api/scrape', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode }),
+      });
       const data = await res.json();
       await loadAll();
+      const apiNote = data.apiExecuted
+        ? 'including live APIs'
+        : 'API sources skipped to save quota';
       setScanBanner(
-        `Scan complete: ${data.log?.dealsFound ?? 0} deals checked across 5 sources (${data.newAlertsCount ?? 0} new alerts).`
+        `Scan complete (${apiNote}): ${data.log?.dealsFound ?? 0} deals checked (${data.newAlertsCount ?? 0} new alerts).`
       );
     } catch {
-      setScanBanner('Scan encountered an error. Check Sources & Scheduler tab.');
+      setScanBanner('Scan encountered an error. Check Sources tab.');
     } finally {
       setScanning(false);
     }
@@ -293,7 +307,7 @@ export default function HomePage() {
             </button>
 
             <button
-              onClick={handleScanNow}
+              onClick={() => void handleScanNow('auto')}
               disabled={scanning}
               className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60 transition"
             >

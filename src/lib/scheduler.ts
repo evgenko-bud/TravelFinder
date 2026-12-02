@@ -8,7 +8,8 @@ const globalForScheduler = globalThis as unknown as {
 
 export async function configureScheduler(
   enabled: boolean,
-  intervalMinutes: number
+  intervalMinutes: number,
+  apiIntervalHours?: number
 ): Promise<SchedulerConfig> {
   if (globalForScheduler.__travelFinderTimer) {
     clearInterval(globalForScheduler.__travelFinderTimer);
@@ -17,6 +18,11 @@ export async function configureScheduler(
 
   const safeInterval = Math.max(5, Math.min(1440, Math.round(intervalMinutes)));
   const store = await readStore();
+  const safeApiHours =
+    typeof apiIntervalHours === 'number'
+      ? Math.max(0, Math.min(24, Math.round(apiIntervalHours)))
+      : store.scheduler.apiIntervalHours ?? 6;
+
   const nextRunAt = enabled
     ? new Date(Date.now() + safeInterval * 60_000).toISOString()
     : undefined;
@@ -25,13 +31,14 @@ export async function configureScheduler(
     ...store.scheduler,
     enabled,
     intervalMinutes: safeInterval,
+    apiIntervalHours: safeApiHours,
     nextRunAt,
   };
   await writeStore(store);
 
   if (enabled) {
     globalForScheduler.__travelFinderTimer = setInterval(() => {
-      void runDealScan().catch((err) => {
+      void runDealScan({ mode: 'auto' }).catch((err) => {
         console.error('[TravelFinder Scheduler] Scan failed:', err);
       });
     }, safeInterval * 60_000);

@@ -94,8 +94,10 @@ export interface ScrapeRunLog {
 
 export interface SchedulerConfig {
   enabled: boolean;
-  intervalMinutes: number;
+  intervalMinutes: number; // Free / No-API polling interval
+  apiIntervalHours: number; // 0 = manual only, 1, 3, 6, 24
   lastRunAt?: string;
+  lastApiRunAt?: string;
   nextRunAt?: string;
 }
 

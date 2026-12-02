@@ -5,8 +5,13 @@ export interface ProviderResult {
   deals: TravelDeal[];
 }
 
+export interface FetchDealsOptions {
+  allowApi?: boolean;
+}
+
 export interface DealProvider {
   id: SourceId;
   label: string;
-  fetchDeals(): Promise<ProviderResult>;
+  requiresApi?: boolean;
+  fetchDeals(options?: FetchDealsOptions): Promise<ProviderResult>;
 }

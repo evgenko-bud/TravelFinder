@@ -11,14 +11,15 @@ import type { DealProvider, ProviderResult } from './types';
 export const bookingProvider: DealProvider = {
   id: 'booking',
   label: 'Booking.com (Flights & Packages)',
-  async fetchDeals(): Promise<ProviderResult> {
+  requiresApi: true,
+  async fetchDeals(options): Promise<ProviderResult> {
     const started = Date.now();
     const cachedDeals = INITIAL_SAMPLE_DEALS.filter((d) => d.source === 'booking').map((d) => ({
       ...d,
       fetchedAt: new Date().toISOString(),
     }));
 
-    if (process.env.SERPAPI_KEY) {
+    if (process.env.SERPAPI_KEY && options?.allowApi !== false) {
       const live = await fetchSerpApiFlights('JFK', 'LAX', 'booking', 'Booking.com');
       if (live.deals.length > 0) {
         return {
@@ -32,13 +33,18 @@ export const bookingProvider: DealProvider = {
       }
     }
 
+    const reason =
+      process.env.SERPAPI_KEY && options?.allowApi === false
+        ? 'API cooldown active (saving SerpAPI quota); serving cached Booking.com deals.'
+        : `Direct scraping skipped (Booking.com WAF). Serving ${cachedDeals.length} cached deals. Add SERPAPI_KEY or AMADEUS_CLIENT_ID in .env.local for live fares.`;
+
     return {
       status: {
         source: 'booking',
         label: 'Booking.com (Flights & Packages)',
         status: 'fallback',
         dealsFound: cachedDeals.length,
-        message: `Direct scraping skipped (Booking.com WAF). Serving ${cachedDeals.length} cached deals. Add SERPAPI_KEY or AMADEUS_CLIENT_ID in .env.local for live fares.`,
+        message: reason,
         durationMs: Date.now() - started,
       },
       deals: cachedDeals,

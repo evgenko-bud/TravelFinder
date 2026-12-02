@@ -39,23 +39,65 @@ const ALL_PROVIDERS: DealProvider[] = [
   curatedSampleProvider,
 ];
 
-export async function runDealScan(): Promise<{
+export type ScanMode = 'auto' | 'force' | 'skip';
+
+export async function runDealScan(options?: { mode?: ScanMode }): Promise<{
   log: ScrapeRunLog;
   totalDeals: number;
   newAlertsCount: number;
+  apiExecuted: boolean;
 }> {
   const startedAt = new Date().toISOString();
   const store = await readStore();
   const homeAirport = store.preferences?.homeAirportCode ?? 'ALL';
+  const mode: ScanMode = options?.mode ?? 'auto';
+
+  const apiIntervalHours = store.scheduler?.apiIntervalHours ?? 6;
+  const lastApiMs = store.scheduler?.lastApiRunAt
+    ? new Date(store.scheduler.lastApiRunAt).getTime()
+    : 0;
+  const elapsedHours = lastApiMs ? (Date.now() - lastApiMs) / 3_600_000 : Infinity;
+
+  const shouldRunApi =
+    mode === 'force'
+      ? true
+      : mode === 'skip'
+        ? false
+        : apiIntervalHours > 0 && elapsedHours >= apiIntervalHours;
 
   const amadeusProvider: DealProvider = {
     id: 'amadeus',
     label: 'Amadeus Live API',
-    fetchDeals: () => fetchAmadeusDeals(homeAirport),
+    requiresApi: true,
+    fetchDeals: async () => {
+      if (!shouldRunApi) {
+        const remainingMin =
+          apiIntervalHours === 0
+            ? null
+            : Math.max(1, Math.round((apiIntervalHours - elapsedHours) * 60));
+        return {
+          status: {
+            source: 'amadeus',
+            label: 'Amadeus Live API',
+            status: 'fallback',
+            dealsFound: 0,
+            message:
+              apiIntervalHours === 0
+                ? 'API refresh set to Manual Only (click Force API Scan to run).'
+                : `API cooldown active (next auto-refresh in ~${remainingMin}m).`,
+            durationMs: 0,
+          },
+          deals: [],
+        };
+      }
+      return fetchAmadeusDeals(homeAirport);
+    },
   };
 
   const providers = [...ALL_PROVIDERS, amadeusProvider];
-  const results = await Promise.allSettled(providers.map((p) => p.fetchDeals()));
+  const results = await Promise.allSettled(
+    providers.map((p) => p.fetchDeals({ allowApi: shouldRunApi }))
+  );
 
   const providerStatuses: ProviderStatus[] = [];
   const fetchedDeals: TravelDeal[] = [];
@@ -184,6 +226,9 @@ export async function runDealScan(): Promise<{
   store.alerts = [...allNewAlerts, ...store.alerts].slice(0, 50);
   store.scrapeLogs = [log, ...store.scrapeLogs].slice(0, 20);
   store.scheduler.lastRunAt = log.finishedAt;
+  if (shouldRunApi) {
+    store.scheduler.lastApiRunAt = log.finishedAt;
+  }
   if (store.scheduler.enabled) {
     store.scheduler.nextRunAt = new Date(
       Date.now() + store.scheduler.intervalMinutes * 60_000
@@ -196,5 +241,6 @@ export async function runDealScan(): Promise<{
     log,
     totalDeals: mergedDeals.length,
     newAlertsCount: allNewAlerts.length,
+    apiExecuted: shouldRunApi,
   };
 }
