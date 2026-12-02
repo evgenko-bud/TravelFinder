@@ -1,3 +1,4 @@
+import { expandOriginCodes } from './airports';
 import type { DealAlert, TravelDeal, WatchlistRule } from '@/types/travel';
 
 export function computeDiscountPercent(price: number, typicalPrice: number): number {
@@ -40,11 +41,11 @@ export function doesDealMatchRule(deal: TravelDeal, rule: WatchlistRule): boolea
     return false;
   }
 
-  if (
-    rule.originCode !== 'ANY' &&
-    deal.originCode.toUpperCase() !== rule.originCode.toUpperCase()
-  ) {
-    return false;
+  if (rule.originCode !== 'ANY') {
+    const allowed = expandOriginCodes(rule.originCode);
+    if (!allowed.includes(deal.originCode.toUpperCase())) {
+      return false;
+    }
   }
 
   if (

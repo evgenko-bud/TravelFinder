@@ -104,10 +104,27 @@ export interface UserPreferences {
   onlyLocalDeals: boolean;
 }
 
+export interface TrackedTrip {
+  id: string;
+  name: string;
+  originCode: string;
+  destinationCode: string;
+  departDate: string;
+  returnDate: string;
+  dealType: DealType;
+  targetPrice?: number;
+  lastPrice?: number;
+  lowestPrice?: number;
+  priceHistory: PricePoint[];
+  createdAt: string;
+  lastCheckedAt?: string;
+}
+
 export interface StoreData {
   deals: TravelDeal[];
   watchlist: WatchlistRule[];
   alerts: DealAlert[];
+  trackedTrips: TrackedTrip[];
   scrapeLogs: ScrapeRunLog[];
   scheduler: SchedulerConfig;
   preferences: UserPreferences;

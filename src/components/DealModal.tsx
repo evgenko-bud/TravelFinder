@@ -2,6 +2,7 @@
 
 import { X, ExternalLink, Plane, Building2, Calendar, TrendingDown } from 'lucide-react';
 import { PriceHistoryChart } from './PriceHistoryChart';
+import { buildBookingLinks } from '@/lib/deepLinks';
 import type { TravelDeal } from '@/types/travel';
 
 interface DealModalProps {
@@ -11,6 +12,16 @@ interface DealModalProps {
 
 export function DealModal({ deal, onClose }: DealModalProps) {
   if (!deal) return null;
+
+  const links = buildBookingLinks({
+    originCode: deal.originCode,
+    destinationCode: deal.destinationCode,
+    departDate: deal.departDate,
+    returnDate: deal.returnDate,
+    dealType: deal.dealType,
+    source: deal.source,
+    fallbackUrl: deal.sourceUrl,
+  });
 
   return (
     <div
@@ -130,7 +141,7 @@ export function DealModal({ deal, onClose }: DealModalProps) {
             />
           </div>
 
-          <div className="flex items-center justify-between pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <div className="flex flex-wrap gap-1.5">
               {deal.tags.map((tag) => (
                 <span
@@ -141,15 +152,32 @@ export function DealModal({ deal, onClose }: DealModalProps) {
                 </span>
               ))}
             </div>
-            <a
-              href={deal.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 transition"
-            >
-              View on {deal.sourceLabel}
-              <ExternalLink className="h-4 w-4" />
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={links.googleFlightsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Google Flights <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href={links.expediaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Expedia <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+              <a
+                href={links.bookingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+              >
+                Booking.com <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
         </div>
       </div>

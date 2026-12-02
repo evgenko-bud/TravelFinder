@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readStore } from '@/lib/storage';
+import { expandOriginCodes, isBudgetAirline, isWeekendTrip } from '@/lib/airports';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -10,6 +11,10 @@ export async function GET(req: NextRequest) {
   const maxPrice = Number(searchParams.get('maxPrice') ?? '0');
   const minScore = Number(searchParams.get('minScore') ?? '0');
   const usOnly = searchParams.get('usOnly') === 'true';
+  const nonstopOnly = searchParams.get('nonstopOnly') === 'true';
+  const weekendOnly = searchParams.get('weekendOnly') === 'true';
+  const excludeBudget = searchParams.get('excludeBudget') === 'true';
+  const airline = (searchParams.get('airline') ?? '').trim().toLowerCase();
   const q = (searchParams.get('q') ?? '').trim().toLowerCase();
   const sort = searchParams.get('sort') ?? 'score';
 
@@ -22,8 +27,21 @@ export async function GET(req: NextRequest) {
   if (usOnly) {
     deals = deals.filter((d) => d.region !== 'US Outbound');
   }
+  if (nonstopOnly) {
+    deals = deals.filter((d) => d.stops === 0);
+  }
+  if (weekendOnly) {
+    deals = deals.filter((d) => isWeekendTrip(d.departDate, d.returnDate));
+  }
+  if (excludeBudget) {
+    deals = deals.filter((d) => !isBudgetAirline(d.airline));
+  }
+  if (airline && airline !== 'all') {
+    deals = deals.filter((d) => d.airline.toLowerCase().includes(airline));
+  }
   if (origin && origin !== 'ALL') {
-    deals = deals.filter((d) => d.originCode.toUpperCase() === origin);
+    const allowedOrigins = expandOriginCodes(origin);
+    deals = deals.filter((d) => allowedOrigins.includes(d.originCode.toUpperCase()));
   }
   if (destination) {
     deals = deals.filter(

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { BellPlus, Compass, Plane, Search, ExternalLink } from 'lucide-react';
+import { ORIGIN_OPTIONS } from '@/lib/airports';
+import { buildBookingLinks } from '@/lib/deepLinks';
 import type { TravelDeal } from '@/types/travel';
 
 interface UsPriceExplorerProps {
@@ -9,25 +11,6 @@ interface UsPriceExplorerProps {
   onSelectDeal: (deal: TravelDeal) => void;
   onAlertCreated: () => Promise<void>;
 }
-
-const EXPLORE_AIRPORTS = [
-  { code: 'ALL', label: 'Any US Airport' },
-  { code: 'JFK', label: 'New York (JFK)' },
-  { code: 'LGA', label: 'New York (LGA)' },
-  { code: 'EWR', label: 'Newark (EWR)' },
-  { code: 'LAX', label: 'Los Angeles (LAX)' },
-  { code: 'ORD', label: 'Chicago (ORD)' },
-  { code: 'SFO', label: 'San Francisco (SFO)' },
-  { code: 'MIA', label: 'Miami (MIA)' },
-  { code: 'DFW', label: 'Dallas (DFW)' },
-  { code: 'ATL', label: 'Atlanta (ATL)' },
-  { code: 'BOS', label: 'Boston (BOS)' },
-  { code: 'SEA', label: 'Seattle (SEA)' },
-  { code: 'DEN', label: 'Denver (DEN)' },
-  { code: 'IAH', label: 'Houston (IAH)' },
-  { code: 'PHX', label: 'Phoenix (PHX)' },
-  { code: 'IAD', label: 'Washington Dulles (IAD)' },
-];
 
 const QUICK_CAPS = [150, 250, 350, 450];
 
@@ -111,19 +94,19 @@ export function UsPriceExplorer({
         <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={
-              EXPLORE_AIRPORTS.some((a) => a.code === airport) ? airport : 'CUSTOM'
+              ORIGIN_OPTIONS.some((a) => a.code === airport) ? airport : 'CUSTOM'
             }
             onChange={(e) => {
               if (e.target.value !== 'CUSTOM') setAirport(e.target.value);
             }}
             className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
           >
-            {EXPLORE_AIRPORTS.map((a) => (
+            {ORIGIN_OPTIONS.map((a) => (
               <option key={a.code} value={a.code}>
                 {a.label}
               </option>
             ))}
-            {!EXPLORE_AIRPORTS.some((a) => a.code === airport) && (
+            {!ORIGIN_OPTIONS.some((a) => a.code === airport) && (
               <option value="CUSTOM">Custom ({airport})</option>
             )}
           </select>
@@ -242,7 +225,17 @@ export function UsPriceExplorer({
                     ${deal.price}
                   </span>
                   <a
-                    href={deal.sourceUrl}
+                    href={
+                      buildBookingLinks({
+                        originCode: deal.originCode,
+                        destinationCode: deal.destinationCode,
+                        departDate: deal.departDate,
+                        returnDate: deal.returnDate,
+                        dealType: deal.dealType,
+                        source: deal.source,
+                        fallbackUrl: deal.sourceUrl,
+                      }).primaryUrl
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900"

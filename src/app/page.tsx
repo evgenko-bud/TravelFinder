@@ -19,43 +19,27 @@ import { DealModal } from '@/components/DealModal';
 import { WatchlistPanel } from '@/components/WatchlistPanel';
 import { SourcesPanel } from '@/components/SourcesPanel';
 import { UsPriceExplorer } from '@/components/UsPriceExplorer';
+import { BundleBuilderPanel } from '@/components/BundleBuilderPanel';
+import { TripTrackerPanel } from '@/components/TripTrackerPanel';
+import { ORIGIN_OPTIONS } from '@/lib/airports';
+import { buildBookingLinks } from '@/lib/deepLinks';
 import type {
   DealAlert,
   SchedulerConfig,
   ScrapeRunLog,
+  TrackedTrip,
   TravelDeal,
   WatchlistRule,
 } from '@/types/travel';
 
-type TabId = 'deals' | 'watchlist' | 'sources';
-
-const ORIGIN_HUBS = [
-  { code: 'ALL', label: 'All US Origins' },
-  { code: 'JFK', label: 'New York (JFK)' },
-  { code: 'LGA', label: 'New York (LGA)' },
-  { code: 'EWR', label: 'Newark (EWR)' },
-  { code: 'LAX', label: 'Los Angeles (LAX)' },
-  { code: 'ORD', label: 'Chicago (ORD)' },
-  { code: 'SFO', label: 'San Francisco (SFO)' },
-  { code: 'MIA', label: 'Miami (MIA)' },
-  { code: 'DFW', label: 'Dallas (DFW)' },
-  { code: 'ATL', label: 'Atlanta (ATL)' },
-  { code: 'BOS', label: 'Boston (BOS)' },
-  { code: 'SEA', label: 'Seattle (SEA)' },
-  { code: 'DEN', label: 'Denver (DEN)' },
-  { code: 'IAH', label: 'Houston (IAH)' },
-  { code: 'PHX', label: 'Phoenix (PHX)' },
-  { code: 'MSP', label: 'Minneapolis (MSP)' },
-  { code: 'DTW', label: 'Detroit (DTW)' },
-  { code: 'CLT', label: 'Charlotte (CLT)' },
-  { code: 'IAD', label: 'Washington Dulles (IAD)' },
-];
+type TabId = 'deals' | 'bundles' | 'trips' | 'watchlist' | 'sources';
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<TabId>('deals');
   const [deals, setDeals] = useState<TravelDeal[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistRule[]>([]);
   const [alerts, setAlerts] = useState<DealAlert[]>([]);
+  const [trackedTrips, setTrackedTrips] = useState<TrackedTrip[]>([]);
   const [scrapeLogs, setScrapeLogs] = useState<ScrapeRunLog[]>([]);
   const [scheduler, setScheduler] = useState<SchedulerConfig>({
     enabled: false,
@@ -68,6 +52,9 @@ export default function HomePage() {
   const [source, setSource] = useState('all');
   const [maxPrice, setMaxPrice] = useState('1500');
   const [query, setQuery] = useState('');
+  const [nonstopOnly, setNonstopOnly] = useState(false);
+  const [weekendOnly, setWeekendOnly] = useState(false);
+  const [excludeBudget, setExcludeBudget] = useState(false);
   const [sort, setSort] = useState<'score' | 'price' | 'discount' | 'newest'>('score');
 
   const [loading, setLoading] = useState(true);
@@ -143,30 +130,36 @@ export default function HomePage() {
         source,
         maxPrice,
         q: query,
+        nonstopOnly: String(nonstopOnly),
+        weekendOnly: String(weekendOnly),
+        excludeBudget: String(excludeBudget),
         sort,
       });
 
-      const [dealsRes, watchRes, alertsRes, schedRes] = await Promise.all([
+      const [dealsRes, watchRes, alertsRes, schedRes, tripsRes] = await Promise.all([
         fetch(`/api/deals?${params.toString()}`),
         fetch('/api/watchlist'),
         fetch('/api/alerts'),
         fetch('/api/scheduler'),
+        fetch('/api/trips'),
       ]);
 
       const dealsJson = await dealsRes.json();
       const watchJson = await watchRes.json();
       const alertsJson = await alertsRes.json();
       const schedJson = await schedRes.json();
+      const tripsJson = await tripsRes.json();
 
       setDeals(dealsJson.deals ?? []);
       setWatchlist(watchJson.watchlist ?? []);
       setAlerts(alertsJson.alerts ?? []);
+      setTrackedTrips(tripsJson.trackedTrips ?? []);
       setScheduler(schedJson.scheduler ?? { enabled: false, intervalMinutes: 30 });
       setScrapeLogs(schedJson.scrapeLogs ?? []);
     } finally {
       setLoading(false);
     }
-  }, [dealType, origin, source, maxPrice, query, sort]);
+  }, [dealType, origin, source, maxPrice, query, nonstopOnly, weekendOnly, excludeBudget, sort]);
 
   useEffect(() => {
     if (!prefsHydrated) return;
@@ -230,7 +223,7 @@ export default function HomePage() {
           <nav className="hidden md:flex items-center gap-1 rounded-xl bg-slate-100 p-1">
             <button
               onClick={() => setActiveTab('deals')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 activeTab === 'deals'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -239,14 +232,34 @@ export default function HomePage() {
               Deals Feed
             </button>
             <button
+              onClick={() => setActiveTab('bundles')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'bundles'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Bundle Builder
+            </button>
+            <button
+              onClick={() => setActiveTab('trips')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                activeTab === 'trips'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Trip Tracker ({trackedTrips.length})
+            </button>
+            <button
               onClick={() => setActiveTab('watchlist')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition flex items-center gap-1.5 ${
                 activeTab === 'watchlist'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Watchlist & Alerts
+              Watchlist &amp; Alerts
               {unreadCount > 0 && (
                 <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
                   {unreadCount}
@@ -255,13 +268,13 @@ export default function HomePage() {
             </button>
             <button
               onClick={() => setActiveTab('sources')}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 activeTab === 'sources'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Sources & Scheduler
+              Sources
             </button>
           </nav>
 
@@ -291,18 +304,18 @@ export default function HomePage() {
         </div>
 
         {/* Mobile Tabs */}
-        <div className="flex md:hidden border-t border-slate-100 px-4 py-2 gap-2">
-          {(['deals', 'watchlist', 'sources'] as TabId[]).map((t) => (
+        <div className="flex md:hidden border-t border-slate-100 px-3 py-2 gap-1 overflow-x-auto">
+          {(['deals', 'bundles', 'trips', 'watchlist', 'sources'] as TabId[]).map((t) => (
             <button
               key={t}
               onClick={() => setActiveTab(t)}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-semibold capitalize ${
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
                 activeTab === t
                   ? 'bg-indigo-50 text-indigo-700'
                   : 'text-slate-600'
               }`}
             >
-              {t === 'watchlist' ? `Watchlist (${unreadCount})` : t}
+              {t === 'watchlist' ? `Alerts (${unreadCount})` : t}
             </button>
           ))}
         </div>
@@ -384,7 +397,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <select
                   value={
-                    ORIGIN_HUBS.some((h) => h.code === homeAirportCode)
+                    ORIGIN_OPTIONS.some((h) => h.code === homeAirportCode)
                       ? homeAirportCode
                       : 'CUSTOM'
                   }
@@ -396,12 +409,12 @@ export default function HomePage() {
                   }}
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
                 >
-                  {ORIGIN_HUBS.map((h) => (
+                  {ORIGIN_OPTIONS.map((h) => (
                     <option key={h.code} value={h.code}>
                       {h.label}
                     </option>
                   ))}
-                  {!ORIGIN_HUBS.some((h) => h.code === homeAirportCode) && (
+                  {!ORIGIN_OPTIONS.some((h) => h.code === homeAirportCode) && (
                     <option value="CUSTOM">Custom ({homeAirportCode})</option>
                   )}
                 </select>
@@ -507,7 +520,7 @@ export default function HomePage() {
                     onChange={(e) => setOrigin(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium bg-white"
                   >
-                    {ORIGIN_HUBS.map((h) => (
+                    {ORIGIN_OPTIONS.map((h) => (
                       <option key={h.code} value={h.code}>
                         {h.label}
                       </option>
@@ -565,6 +578,36 @@ export default function HomePage() {
                     <option value="newest">Most Recent</option>
                   </select>
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+                <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={nonstopOnly}
+                    onChange={(e) => setNonstopOnly(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-indigo-600"
+                  />
+                  Nonstop only
+                </label>
+                <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={weekendOnly}
+                    onChange={(e) => setWeekendOnly(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-indigo-600"
+                  />
+                  Weekend trips (Thu–Mon)
+                </label>
+                <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={excludeBudget}
+                    onChange={(e) => setExcludeBudget(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-indigo-600"
+                  />
+                  Exclude ultra-low-cost carriers
+                </label>
               </div>
             </section>
 
@@ -665,11 +708,21 @@ export default function HomePage() {
                           Price History
                         </button>
                         <a
-                          href={deal.sourceUrl}
+                          href={
+                            buildBookingLinks({
+                              originCode: deal.originCode,
+                              destinationCode: deal.destinationCode,
+                              departDate: deal.departDate,
+                              returnDate: deal.returnDate,
+                              dealType: deal.dealType,
+                              source: deal.source,
+                              fallbackUrl: deal.sourceUrl,
+                            }).primaryUrl
+                          }
                           target="_blank"
                           rel="noopener noreferrer"
                           className="rounded-xl bg-indigo-600 p-2 text-white hover:bg-indigo-700 transition"
-                          title={`Open on ${deal.sourceLabel}`}
+                          title={`Book on ${deal.sourceLabel}`}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
@@ -680,6 +733,18 @@ export default function HomePage() {
               </div>
             )}
           </>
+        )}
+
+        {activeTab === 'bundles' && (
+          <BundleBuilderPanel defaultOriginCode={homeAirportCode} />
+        )}
+
+        {activeTab === 'trips' && (
+          <TripTrackerPanel
+            trips={trackedTrips}
+            defaultOriginCode={homeAirportCode}
+            onRefresh={loadAll}
+          />
         )}
 
         {activeTab === 'watchlist' && (

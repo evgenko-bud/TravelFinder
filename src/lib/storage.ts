@@ -11,6 +11,7 @@ function getDefaultStore(): StoreData {
     deals: INITIAL_SAMPLE_DEALS,
     watchlist: INITIAL_WATCHLIST,
     alerts: INITIAL_ALERTS,
+    trackedTrips: [],
     scrapeLogs: [],
     scheduler: {
       enabled: false,
@@ -37,6 +38,7 @@ export async function readStore(): Promise<StoreData> {
       deals: mergedDeals,
       watchlist: parsed.watchlist ?? INITIAL_WATCHLIST,
       alerts: parsed.alerts ?? [],
+      trackedTrips: parsed.trackedTrips ?? [],
       scrapeLogs: parsed.scrapeLogs ?? [],
       scheduler: parsed.scheduler ?? { enabled: false, intervalMinutes: 30 },
       preferences: parsed.preferences ?? {

@@ -1,5 +1,6 @@
 import { readStore, writeStore } from '@/lib/storage';
 import { evaluateWatchlistAlerts } from '@/lib/scoring';
+import { expandOriginCodes } from '@/lib/airports';
 import { INITIAL_SAMPLE_DEALS } from '@/lib/sampleData';
 import { expediaProvider } from './expediaAdapter';
 import { bookingProvider } from './bookingAdapter';
@@ -107,6 +108,62 @@ export async function runDealScan(): Promise<{
     store.alerts
   );
 
+  // Evaluate pinned TrackedTrips for price drops
+  const nowIso = new Date().toISOString();
+  const tripAlerts = [] as typeof newAlerts;
+  const updatedTrips = (store.trackedTrips ?? []).map((trip) => {
+    const allowedOrigins = expandOriginCodes(trip.originCode);
+    const matching = mergedDeals
+      .filter(
+        (d) =>
+          allowedOrigins.includes(d.originCode.toUpperCase()) &&
+          d.destinationCode.toUpperCase() === trip.destinationCode.toUpperCase() &&
+          d.dealType === trip.dealType
+      )
+      .sort((a, b) => a.price - b.price);
+
+    const best = matching[0];
+    if (!best) return { ...trip, lastCheckedAt: nowIso };
+
+    const prevLowest = trip.lowestPrice ?? best.price;
+    const hitTarget = trip.targetPrice !== undefined && best.price <= trip.targetPrice;
+    const hitNewLow = trip.lowestPrice !== undefined && best.price < trip.lowestPrice;
+
+    if (hitTarget || hitNewLow) {
+      tripAlerts.push({
+        id: `alert-trip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        ruleId: trip.id,
+        ruleName: `Tracked Trip: ${trip.name}`,
+        dealId: best.id,
+        dealTitle: best.title,
+        originCode: best.originCode,
+        destinationCode: best.destinationCode,
+        dealType: best.dealType,
+        price: best.price,
+        discountPercent: best.discountPercent,
+        sourceLabel: best.sourceLabel,
+        createdAt: nowIso,
+        read: false,
+      });
+    }
+
+    const nextHistory = [...trip.priceHistory];
+    const lastPt = nextHistory[nextHistory.length - 1];
+    if (!lastPt || lastPt.price !== best.price) {
+      nextHistory.push({ date: nowIso.slice(5, 10), price: best.price });
+    }
+
+    return {
+      ...trip,
+      lastPrice: best.price,
+      lowestPrice: Math.min(prevLowest, best.price),
+      lastCheckedAt: nowIso,
+      priceHistory: nextHistory.slice(-12),
+    };
+  });
+
+  const allNewAlerts = [...tripAlerts, ...newAlerts];
+
   const hasErrors = providerStatuses.some((p) => p.status === 'error');
   const allOk = providerStatuses.every((p) => p.status === 'ok');
 
@@ -116,14 +173,15 @@ export async function runDealScan(): Promise<{
     finishedAt: new Date().toISOString(),
     dealsFound: fetchedDeals.length,
     newDeals: newDealsCount,
-    alertsTriggered: newAlerts.length,
+    alertsTriggered: allNewAlerts.length,
     status: hasErrors ? 'error' : allOk ? 'success' : 'partial',
     providers: providerStatuses,
   };
 
   store.deals = mergedDeals;
   store.watchlist = updatedRules;
-  store.alerts = [...newAlerts, ...store.alerts].slice(0, 50);
+  store.trackedTrips = updatedTrips;
+  store.alerts = [...allNewAlerts, ...store.alerts].slice(0, 50);
   store.scrapeLogs = [log, ...store.scrapeLogs].slice(0, 20);
   store.scheduler.lastRunAt = log.finishedAt;
   if (store.scheduler.enabled) {
@@ -137,6 +195,6 @@ export async function runDealScan(): Promise<{
   return {
     log,
     totalDeals: mergedDeals.length,
-    newAlertsCount: newAlerts.length,
+    newAlertsCount: allNewAlerts.length,
   };
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readStore, writeStore } from '@/lib/storage';
+import { isValidOriginCode } from '@/lib/airports';
 
 export async function GET() {
   const store = await readStore();
@@ -17,10 +18,9 @@ export async function POST(req: NextRequest) {
     .trim()
     .toUpperCase();
 
-  const homeAirportCode =
-    rawCode === 'ALL' || /^[A-Z]{3}$/.test(rawCode)
-      ? rawCode
-      : store.preferences.homeAirportCode;
+  const homeAirportCode = isValidOriginCode(rawCode)
+    ? rawCode
+    : store.preferences.homeAirportCode;
 
   const onlyLocalDeals =
     typeof body.onlyLocalDeals === 'boolean'
