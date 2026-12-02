@@ -41,6 +41,28 @@ const CITY_HOTEL_TIERS: Record<string, HotelTier[]> = {
     { name: 'Walt Disney World Swan', stars: 4, nightlyRate: 195 },
     { name: 'Four Seasons Resort Orlando', stars: 5, nightlyRate: 450 },
   ],
+  SAN: [
+    { name: 'Pendry San Diego', stars: 4, nightlyRate: 195 },
+    { name: 'Hotel del Coronado', stars: 4, nightlyRate: 285 },
+    { name: 'Fairmont Grand Del Mar', stars: 5, nightlyRate: 420 },
+  ],
+  CUN: [
+    { name: 'Riu Palace Peninsula All-Inclusive', stars: 4, nightlyRate: 165 },
+    { name: 'Hyatt Ziva Cancun All-Inclusive', stars: 5, nightlyRate: 260 },
+    { name: 'Grand Velas Riviera Maya', stars: 5, nightlyRate: 490 },
+  ],
+  SJU: [
+    { name: 'La Concha Renaissance San Juan', stars: 4, nightlyRate: 185 },
+    { name: 'Condado Vanderbilt Hotel', stars: 5, nightlyRate: 310 },
+  ],
+  MSY: [
+    { name: 'Hotel Monteleone French Quarter', stars: 4, nightlyRate: 165 },
+    { name: 'The Ritz-Carlton New Orleans', stars: 5, nightlyRate: 295 },
+  ],
+  BNA: [
+    { name: 'Bobby Hotel Downtown Nashville', stars: 4, nightlyRate: 180 },
+    { name: 'The Joseph Nashville', stars: 5, nightlyRate: 320 },
+  ],
 };
 
 function getNights(departDate: string, returnDate: string): number {
@@ -60,7 +82,9 @@ export async function POST(req: NextRequest) {
   };
 
   const originCode = (body.originCode ?? 'ORD').trim().toUpperCase();
-  const destinationCode = (body.destinationCode ?? 'MIA').trim().toUpperCase();
+  const rawDestCode = (body.destinationCode ?? 'MIA').trim().toUpperCase();
+  const allowedDestinations = expandOriginCodes(rawDestCode);
+  const destinationCode = allowedDestinations[0];
   const departDate = body.departDate ?? '2027-01-16';
   const returnDate = body.returnDate ?? '2027-01-20';
   const hotelStars = Number(body.hotelStars ?? 4);
@@ -74,7 +98,7 @@ export async function POST(req: NextRequest) {
       (d) =>
         d.dealType === 'flight' &&
         allowedOrigins.includes(d.originCode.toUpperCase()) &&
-        d.destinationCode.toUpperCase() === destinationCode
+        allowedDestinations.includes(d.destinationCode.toUpperCase())
     )
     .sort((a, b) => a.price - b.price);
 
